@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>バレるな</title>
+<meta name="description" content="こたつの向かいの家族がよそ見したスキに、家族の食べ物をこっそり食べるブラウザゲーム。目線と表情を読んで、バレずに目標の数を食べきれ。">
+<meta property="og:title" content="バレるな">
+<meta property="og:description" content="家族がよそ見したスキに、こっそり食べろ！父から激ムズの長女まで、バレずに食べきれるか？">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ten-webworkus.github.io/bareru-na/">
+<meta property="og:image" content="https://ten-webworkus.github.io/bareru-na/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="バレるな">
+<meta name="twitter:description" content="家族がよそ見したスキに、こっそり食べろ！父から激ムズの長女まで、バレずに食べきれるか？">
+<meta name="twitter:image" content="https://ten-webworkus.github.io/bareru-na/og.jpg">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1c12;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.hide{display:none!important}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 0;pointer-events:none}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.who{font-size:14px;font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.5);line-height:1.35}
+.who small{display:block;font-size:11px;opacity:.85}
+.goal{text-align:right;font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.5);white-space:nowrap;flex:none}
+.goal b{font-size:26px}.goal small{font-size:11px;display:block;opacity:.85}
+.meter{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:900;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.meter .bar{flex:1;height:10px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+.meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff5a3c)}
+#tip{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:center;font-weight:900;font-size:14px;text-shadow:0 2px 0 rgba(0,0,0,.6);pointer-events:none}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(30,18,8,.78);padding:22px;overflow:auto;box-sizing:border-box}
+.logo{font-size:min(64px,16vw);font-weight:900;line-height:1;color:#fff;-webkit-text-stroke:8px #7a2a1c;paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.4);transform:rotate(-3deg)}
+.sub{font-size:14px;font-weight:700;line-height:1.75}
+.fam{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;width:min(100%,460px)}
+.fam button{border:0;border-radius:14px;padding:10px 8px;font-family:inherit;font-weight:900;font-size:16px;color:#2a1c12;background:#f3e2c0;box-shadow:0 4px 0 #b8996a;cursor:pointer}
+.fam button small{display:block;font-size:11px;font-weight:700;margin-top:3px;color:#7a2a1c}
+.btn{border:0;border-radius:999px;padding:13px 26px;font-size:17px;font-weight:900;font-family:inherit;color:#2a1c12;background:#ffd23f;box-shadow:0 5px 0 #c99a00;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.x{background:#000;color:#fff;box-shadow:0 5px 0 #444}
+.btn.sub2{background:#f3e2c0;box-shadow:0 5px 0 #b8996a}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.res-t{font-size:44px;font-weight:900;line-height:1.1}
+.res-t.ng{color:#ff6b5a}.res-t.ok{color:#ffd23f}
+.say{background:#fff;color:#2a1c12;border-radius:16px;padding:12px 16px;font-size:18px;font-weight:900;position:relative;max-width:320px}
+.res-d{font-size:14px;font-weight:700;line-height:1.7}
+.lock{pointer-events:none}.lock .row{opacity:.4}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hide">
+  <div class="hrow">
+    <div class="who" id="hWho"></div>
+    <div class="goal"><small>こっそり食べた</small><b id="hAte">0</b><small id="hGoal"></small></div>
+  </div>
+  <div class="meter">👀 あやしさ<span class="bar"><i id="hSus"></i></span></div>
+</div>
+<div id="tip" class="hide">タップでこっそり1つ食べる</div>
+<div class="ov" id="ovTitle">
+  <div class="logo">バレるな</div>
+  <div class="sub">家族が食べているものを、こっそり食べろ。<br>こたつの向かいの家族がよそ見したスキに、タップで1つずつ。<br>一気に食べると減ったのがバレる。<br>家族が食べ終わる前に、目標の数を食べきれ！</div>
+  <div class="fam" id="famList"></div>
+</div>
+<div class="ov hide" id="ovRes" style="background:rgba(30,18,8,.6);justify-content:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 24px)">
+  <div class="res-t" id="rT"></div>
+  <div class="say" id="rSay"></div>
+  <div class="res-d" id="rD"></div>
+  <div class="row"><button class="btn" id="bRetry">もう一回</button><a class="btn x" id="bX" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet">Xでポスト</a></div>
+  <div class="row"><button class="btn sub2" id="bHome">家族をえらぶ</button></div>
+</div>
+<script>
+"use strict";
+/* ===== 食べ物（実在の商品名は使わない） ===== */
+const FOODS={
+  grape:{e:"🍇",n:"ぶどう",pcs:30},
+  chips:{e:"",img:"chip",n:"ポテトチップス",pcs:45},   // 絵文字がないので絵を描く
+  pop:{e:"🍿",n:"ポップコーン",pcs:60},
+  nuts:{e:"🥜",n:"ピーナッツ",pcs:36},
+  senbei:{e:"🍘",n:"おせんべい",pcs:14},
+  cookie:{e:"🍪",n:"クッキー",pcs:12},
+  mikan:{e:"🍊",n:"みかん（ひと房ずつ）",pcs:12},
+  choco:{e:"🍫",n:"ひとくちチョコ",pcs:12},
+  straw:{e:"🍓",n:"いちご",pcs:10},
+  karaage:{e:"🍗",n:"からあげ",pcs:8},
+  dango:{e:"🍡",n:"おだんご",pcs:6},
+  ice:{e:"🍨",n:"ひとくちアイス（8こ入り）",pcs:8},
+};
+/* ===== ポテトチップスの絵（波うつ黄色いチップ・焦げ色の点・ツヤ） ===== */
+const IMG={};
+{ const c=document.createElement("canvas"); c.width=c.height=128; const g=c.getContext("2d");
+  g.translate(64,64); g.rotate(-0.25);
+  const pts=[]; for(let i=0;i<18;i++){ const a=i/18*Math.PI*2, r=52+Math.sin(i*2.3)*4+(i%3?0:-3); pts.push([Math.cos(a)*r,Math.sin(a)*r*0.82]); }
+  const path=()=>{ g.beginPath(); pts.forEach((q,i)=>{ const n=pts[(i+1)%pts.length], mx=(q[0]+n[0])/2, my=(q[1]+n[1])/2; i?g.quadraticCurveTo(q[0],q[1],mx,my):g.moveTo(mx,my); }); g.closePath(); };
+  g.save(); g.translate(3,5); path(); g.fillStyle="rgba(0,0,0,.18)"; g.fill(); g.restore();
+  path(); const gr=g.createRadialGradient(-14,-14,6,0,0,60); gr.addColorStop(0,"#ffe58a"); gr.addColorStop(0.7,"#f7c948"); gr.addColorStop(1,"#d9962a"); g.fillStyle=gr; g.fill();
+  g.lineWidth=4; g.strokeStyle="#c98522"; g.stroke();
+  g.save(); path(); g.clip();
+  g.strokeStyle="rgba(190,120,30,.35)"; g.lineWidth=5; for(let i=-2;i<=2;i++){ g.beginPath(); g.moveTo(-60,i*20); g.quadraticCurveTo(0,i*20-12,60,i*20); g.stroke(); }   // 波うち
+  g.fillStyle="rgba(170,95,25,.55)"; for(const [x,y,r] of [[-28,10,4],[18,-20,3],[30,18,5],[-6,30,3],[-36,-18,3]]){ g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }   // 焦げ色
+  g.fillStyle="rgba(255,255,255,.45)"; g.beginPath(); g.ellipse(-16,-20,18,7,-0.4,0,7); g.fill();   // ツヤ
+  g.restore();
+  IMG.chip=c; IMG.chipURL=c.toDataURL(); }
+// 食べ物を描く（キャンバス）：絵文字か、用意した絵
+function drawFood(x,y,size){ if(food.img){ const z=size*1.05; ctx.drawImage(IMG[food.img],x-z/2,y-z/2,z,z); } else ctx.fillText(food.e,x,y); }
+// 食べ物の見た目（HTML用）
+function foodHTML(){ return food.img?`<img src="${IMG[food.img+"URL"]}" alt="" style="height:1.15em;vertical-align:-0.25em">`:food.e; }
+/* ===== 家族（人によって難しさが違う） =====
+   tell=振り向く前のスキ（秒）  sharp=減ったことへの気づきやすさ  fake=チラ見の多さ
+   watch/away=こっちを見る時間／よそ見する時間  phone=スマホを見る時間（なければaway） awayBy=食べ物ごとのよそ見時間（テレビ・スマホ）  goals=食べ物ごとの目標数（なければ自動）  kitchen=台所に立つか  foods=食べているもの */
+const FAMILY=[
+  {id:"father",name:"父",lv:"かんたん",stars:1,side:0,limit:99,sudden:0,eatTime:62,tell:0.9,sharp:0.55,fake:0.0,watch:[1.2,2.4],away:[3,6],kitchen:0.35,shirt:"#5a6b7d",foods:["grape","chips","pop","nuts"],
+   angry:"……おい。その{f}、父さんのだぞ。",clear:"あれ、{f}こんなに少なかったか？……まあいいか。"},
+  {id:"mother",name:"母",lv:"ふつう",stars:2,side:0,limit:2,sudden:0,eatTime:62,tell:0.6,sharp:0.9,fake:0.08,watch:[1.4,2.8],away:[1.4,2.6],goals:{senbei:6,cookie:6,mikan:6},kitchen:0.4,shirt:"#c76b6b",foods:["senbei","cookie","mikan","grape"],
+   angry:"こらっ！{f}つまみ食いしたら晩ごはん食べられなくなるでしょ！",clear:"……あんた、{f}食べたでしょ。顔に書いてある。"},
+  {id:"brother",name:"兄",lv:"むずかしい",stars:3,side:0.22,limit:2,sudden:0.2,eatTime:50,tell:0.45,sharp:1.15,fake:0.15,watch:[1.2,2.6],away:[1.2,3.0],phone:[0.8,1.6],goals:{karaage:5,chips:10},kitchen:0.2,shirt:"#3e7d4f",foods:["karaage","straw","choco","chips"],
+   angry:"おい！オレの{f}食ったな！",clear:"……{f}、数え間違えたか？いや、おまえだろ。"},
+  {id:"sister2",name:"次女",lv:"むずかしい",stars:3,side:0.25,limit:2,sudden:0.2,eatTime:50,tell:0.4,sharp:1.25,fake:0.2,watch:[1.3,2.6],away:[1.2,3.0],goals:{dango:4},awayBy:{dango:[0.9,1.8],straw:[0.9,1.8]},kitchen:0.15,shirt:"#8a6bc7",foods:["straw","dango","choco","cookie"],
+   angry:"ちょっと！なに勝手に{f}食べてんの！",clear:"……ねえ、{f}足りなくない？ママー！"},
+  {id:"sister1",name:"長女",lv:"激ムズ",stars:5,side:0.45,limit:1,sudden:0.35,eatTime:40,tell:0.25,sharp:1.6,fake:0.35,watch:[1.6,3.2],away:[0.8,2.5],awayBy:{dango:[0.6,1.2]},kitchen:0.12,shirt:"#2b2b38",foods:["ice","dango","karaage","straw"],
+   angry:"……{f}。見てたよ。全部。",clear:"{n}個中、私が食べたのは{m}個。……で？"},
+];
+
+/* ===== 音 ===== */
+let AC=null,master=null,tvNoise=null;
+function initAudio(){
+  if(AC){ if(AC.state==="suspended") AC.resume(); return; }
+  try{ if(navigator.audioSession) navigator.audioSession.type="ambient"; }catch(e){}   // iPhoneのマナーモード（消音）中は鳴らさない
+  AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=0.9; master.connect(AC.destination);
+}
+function tone(f,d,type="sine",v=0.15,at=0,slide=1){ if(!AC) return; const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); if(slide!==1) o.frequency.exponentialRampToValueAtTime(f*slide,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0001,t+d); o.connect(g); g.connect(master); o.start(t); o.stop(t+d+0.02); }
+function noise(d,v,f,at=0,type="bandpass"){ if(!AC) return; const t=AC.currentTime+at,n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),x=b.getChannelData(0); for(let i=0;i<n;i++) x[i]=(Math.random()*2-1)*(1-i/n); const s=AC.createBufferSource(); s.buffer=b; const fl=AC.createBiquadFilter(); fl.type=type; fl.frequency.value=f; const g=AC.createGain(); g.gain.value=v; s.connect(fl); fl.connect(g); g.connect(master); s.start(t); }
+function startTV(){ if(!AC||tvNoise) return; const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),x=b.getChannelData(0); for(let i=0;i<n;i++) x[i]=Math.random()*2-1; const s=AC.createBufferSource(); s.buffer=b; s.loop=true; const f=AC.createBiquadFilter(); f.type="bandpass"; f.frequency.value=700; f.Q.value=0.7; const g=AC.createGain(); g.gain.value=0.0; s.connect(f); f.connect(g); g.connect(master); s.start(); tvNoise={s,g}; }
+function setTV(v){ if(tvNoise) tvNoise.g.gain.setTargetAtTime(v,AC.currentTime,0.15); }
+function stopTV(){ if(tvNoise){ try{tvNoise.s.stop();}catch(e){} tvNoise=null; } }
+const SFX={
+  munch(){ noise(0.07,0.5,2200); noise(0.07,0.4,1800,0.12); },
+  famMunch(){ noise(0.05,0.12,900); },
+  hmm(){ tone(330,0.18,"triangle",0.15,0,1.25); },
+  foot(){ for(let i=0;i<3;i++) noise(0.06,0.35,180,i*0.28,"lowpass"); },
+  caught(){ tone(220,0.5,"sawtooth",0.2,0,0.5); noise(0.3,0.5,400); },
+  clear(){ [523,659,784,1047].forEach((f,i)=>tone(f,0.16,"square",0.09,i*0.09)); },
+};
+
+/* ===== 状態 ===== */
+// 古いブラウザ（iOS 15以前など）は角丸の四角が描けないので、自前で用意する
+if(!CanvasRenderingContext2D.prototype.roundRect){ CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){ r=Math.min(+r||0,w/2,h/2); this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r); this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); this.closePath(); return this; }; }
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d"), $=id=>document.getElementById(id);
+let W,H,DPR; function resize(){ DPR=Math.min(2,devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; } addEventListener("resize",resize); resize();
+const rr=(a,b)=>a+Math.random()*(b-a);
+let state="title", now=0, fam=null, food=null, plate=0, goal=0, ate=0, sus=0, famAte=0;
+let act="watch", actT=0, actDur=2, gaze=0, gazeTo=0, away=0, presence=1, nextAct=null;   // gaze: 0=こっち, 1=テレビ, -1=スマホ（下）
+let eatenSince=0, plateAtCheck=0, hand=null, chew=0, famEatT=0, famRate=1, tStart=0, bubble=null, reason="", tv=0, shake=0;
+let piecePos=[], noticeT=-9, introT=0;
+
+function pickFood(){ const k=fam.foods[Math.floor(Math.random()*fam.foods.length)]; return Object.assign({k},FOODS[k]); }
+function startGame(f){
+  initAudio(); startTV(); fam=f; food=pickFood();
+  plate=food.pcs; goal=(fam.goals&&fam.goals[food.k])||Math.max(fam.stars>=3?3:2,Math.round(food.pcs*(fam.stars>=5?0.5:fam.stars>=3?0.4:0.3))); ate=0; sus=0; famAte=0;   // 目標：かんたん・ふつう3割、むずかしい4割、激ムズ5割
+  // 家族が全部食べ終わるまで約70秒（台所にいる間は食べない）
+  famRate=(food.pcs-goal)/fam.eatTime;   // 難しい人ほど食べるのが速い
+  sideEye=null; famEatT=0; eatenSince=0; plateAtCheck=plate; hand=null; chew=0; bubble=null; reason=""; tStart=now;
+  setAct("watch"); gaze=0; presence=1;
+  piecePos=[]; for(let i=0;i<food.pcs;i++){ const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random()); piecePos.push([Math.cos(a)*r,Math.sin(a)*r*0.55,Math.random()*0.6-0.3]); }
+  piecePos.sort((a,b)=>a[1]-b[1]);
+  state="intro"; introT=now; $("ovTitle").classList.add("hide"); $("ovRes").classList.add("hide"); $("hud").classList.remove("hide"); $("tip").classList.remove("hide");
+  $("hWho").innerHTML=`${foodHTML()} ${food.n}<br>${food.pcs}個中 ${goal}個を食べきれ！<small>向かいの席：${fam.name}（${"★".repeat(fam.stars)}${"☆".repeat(5-fam.stars)} ${fam.lv}）</small>`;
+  $("hGoal").textContent=`お皿の残り ${plate}こ`;
+  $("hAte").textContent="0/"+goal; $("hSus").style.width="0%";   // もう一回のとき前回の数が残らないように
+}
+// よそ見の長さ（食べ物ごとの指定 → スマホ専用の指定 → ふつう の順）
+function awayRange(kind){ return (fam.awayBy&&fam.awayBy[food.k])||(kind==="phone"&&fam.phone)||fam.away; }
+// 家族の行動を切り替える
+function setAct(a){
+  act=a; actT=0;
+  if(a==="watch"){ actDur=rr(...fam.watch); gazeTo=0; check(); }
+  else if(a==="tv"){ actDur=rr(...awayRange("tv")); gazeTo=1; }
+  else if(a==="phone"){ actDur=rr(...awayRange("phone")); gazeTo=-1; }
+  else if(a==="kitchen"){ actDur=rr(fam.away[0]+1,fam.away[1]+2); gazeTo=1; }
+  else if(a==="turn"){ if(Math.random()<fam.sudden){ actDur=0.06; } else { actDur=fam.tell; if(gaze!==0) SFX.hmm(); } gazeTo=0; }
+  else if(a==="glance"){ actDur=0.12; gazeTo=0; }       // チラ見（ほとんどスキなし）
+  else if(a==="glanceHold"){ actDur=0.55; gazeTo=0; check(); }
+  else if(a==="back"){ actDur=0.6; gazeTo=0; SFX.foot(); }   // 台所から戻ってくる足音
+}
+function nextAction(){
+  if(act==="watch"){ setAct(Math.random()<0.6?"tv":"phone"); }   // 席を立つ（台所に行く）のはなし
+  else if(act==="tv"||act==="phone"){ if(Math.random()<fam.fake){ prevAway=act; setAct("glance"); } else setAct("turn"); }
+  else if(act==="glance") setAct("glanceHold");
+  else if(act==="glanceHold"){ setAct(prevAway||"tv"); }
+  else if(act==="kitchen") setAct("back");
+  else if(act==="back") setAct("watch");
+  else if(act==="turn") setAct("watch");
+}
+let prevAway=null;
+// こっちを見た瞬間に、皿が減っていないかチェック
+function check(){
+  if(hand&&hand.t<0.42){ caught("手がのびているのを見られた！"); return; }
+  if(chew>0){ sus+=15*fam.sharp; noticeT=now; }
+  if(eatenSince>fam.limit){ caught(fam.name+"はお皿の数を覚えていた！"); return; }
+  const frac=eatenSince/Math.max(1,plateAtCheck);
+  sus+=frac*160*fam.sharp;   // 1個ずつなら、間をあければ耐えられる強さ
+  if((eatenSince>0&&frac*fam.sharp>0.05)||chew>0){ noticeT=now; if(act==="watch"||act==="glanceHold") actDur+=1.2; SFX.hmm(); }   // あやしんで、じーっと見る（横目のときは、よそ見の時間をのばさない）
+  eatenSince=0; plateAtCheck=plate;
+  if(sus>=100) caught("お皿が減っているのに気づかれた！");
+}
+let sideEye=null;   // 顔はよそを向いたまま、目だけでこっちを見る
+function sideSeeing(){ return sideEye&&now-sideEye.t>0.12&&now-sideEye.t<0.62; }
+function watching(){ return presence>0.5 && (act==="watch"||act==="glanceHold"||act==="back"&&actT>actDur*0.7||sideSeeing()); }
+function eat(){
+  if(state!=="play"||plate<=0||hand) return;
+  hand={t:0,took:false};
+}
+function caught(why){
+  if(state!=="play") return;
+  reason=why; state="caught"; SFX.caught(); shake=14; setTV(0);
+  setTimeout(()=>showRes(false),1800);
+}
+function showRes(win){
+  state="result"; stopTV();
+  $("hud").classList.add("hide"); $("tip").classList.add("hide");
+  const t=((now-tStart)).toFixed(1);
+  $("rT").className="res-t "+(win?"ok":"ng");
+  $("rT").textContent=win?"クリア！":"バレた！";
+  const line=t=>t.split("{f}").join(food.n.replace(/（.*）/,"")).split("{n}").join(food.pcs).split("{m}").join(famAte);
+  $("rSay").textContent=fam.name+"「"+line(win?fam.clear:fam.angry)+"」";
+  $("rD").innerHTML=(win?"でも、やっぱり怒られた。":reason)+`<br>${foodHTML()} ${food.n}を ${ate}こ こっそり食べた（目標 ${goal}こ）<br>相手：${fam.name}（${fam.lv}）／ ${t}秒`;
+  const text=win?`🤫 バレるな\n${fam.name}（${fam.lv}）の${food.n}を${ate}こ、バレずに食べきった！\n……でも結局怒られた。 #バレるな`:`🤫 バレるな\n${fam.name}（${fam.lv}）の${food.n}をこっそり${ate}こ食べたけど、バレた。\n「${line(fam.angry)}」 #バレるな`;
+  $("bX").href="https://twitter.com/intent/tweet?text="+encodeURIComponent(text)+"&url="+encodeURIComponent(SHARE_URL||location.href.split("#")[0]);
+  $("ovRes").classList.remove("hide"); $("ovRes").classList.add("lock"); setTimeout(()=>$("ovRes").classList.remove("lock"),900);
+  if(win) SFX.clear();
+}
+let SHARE_URL="https://ten-webworkus.github.io/bareru-na/";
+
+/* ===== 描画 ===== */
+function drawRoom(){
+  // 壁
+  const g=ctx.createLinearGradient(0,0,0,H*0.6); g.addColorStop(0,"#d9c39a"); g.addColorStop(1,"#c7ad80"); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // なげし（横の木）
+  ctx.fillStyle="#6b4a2e"; ctx.fillRect(0,H*0.08,W,H*0.025);
+  // ふすま
+  const fy=H*0.105, fh=H*0.42, fw=W*0.25;
+  for(let i=0;i<4;i++){ const x=i*fw;
+    ctx.fillStyle="#efe4c9"; ctx.fillRect(x+3,fy,fw-6,fh);
+    ctx.strokeStyle="#4a3420"; ctx.lineWidth=4; ctx.strokeRect(x+3,fy,fw-6,fh);
+    // 引手
+    if(i===0||i===3){ ctx.fillStyle="#3a2a18"; ctx.beginPath(); ctx.ellipse(i===0?x+fw-16:x+16,fy+fh*0.55,5,9,0,0,7); ctx.fill(); }
+  }
+  // ふすまの山の絵
+  ctx.strokeStyle="rgba(80,90,100,.35)"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,fy+fh*0.7); ctx.quadraticCurveTo(W*0.2,fy+fh*0.35,W*0.38,fy+fh*0.62); ctx.quadraticCurveTo(W*0.55,fy+fh*0.4,W*0.7,fy+fh*0.6); ctx.quadraticCurveTo(W*0.85,fy+fh*0.45,W,fy+fh*0.65); ctx.stroke();
+  // たたみ
+  const ty=fy+fh; ctx.fillStyle="#b9b26e"; ctx.fillRect(0,ty,W,H-ty);
+  ctx.strokeStyle="rgba(90,80,40,.25)"; ctx.lineWidth=1; for(let y=ty;y<H;y+=5){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.fillStyle="#3b5a3a"; ctx.fillRect(0,ty,W,6);
+  // テレビの光（右から）
+  if(tv>0){ const lg=ctx.createRadialGradient(W*1.05,H*0.35,10,W*1.05,H*0.35,W*0.8); lg.addColorStop(0,`rgba(140,190,255,${0.35*tv*(0.8+0.2*Math.sin(now*13))})`); lg.addColorStop(1,"rgba(140,190,255,0)"); ctx.fillStyle=lg; ctx.fillRect(0,0,W,H); }
+}
+// 向かいに座る家族（人らしく：耳・鼻・ほっぺ・まばたき・呼吸・手でおやつを口に運ぶ）
+const SKIN="#f3cfae", SKIN_D="#e2b18b", HAIR={father:"#3a3634",mother:"#5a3822",brother:"#1d1b1a",sister2:"#6b4226",sister1:"#141218"};
+let famBite=-9, blinkT=2;
+function drawFamily(){
+  if(presence<=0.02){ // いない：座布団だけ
+    ctx.fillStyle="#9c3b3b"; ctx.beginPath(); ctx.ellipse(W/2,H*0.56,W*0.22,H*0.035,0,0,7); ctx.fill();
+    ctx.fillStyle="#b85050"; ctx.beginPath(); ctx.ellipse(W/2,H*0.55,W*0.2,H*0.028,0,0,7); ctx.fill(); return; }
+  const id=fam.id, hc=HAIR[id];
+  const cx=W/2+(1-presence)*W*0.7, s=Math.min(W,H*0.72)/400, base=H*0.6;
+  const turn=Math.max(0,gaze), down=Math.max(0,-gaze);             // 右（テレビ）を向く／下（スマホ）を向く
+  const breath=Math.sin(now*2.2)*1.5;
+  const blink=((now+blinkT)%3.4)<0.12;
+  const k=Math.min(1,sus/100), angry=state==="caught"||state==="result";   // 結果画面ではクリアでも怒られる
+  ctx.save(); ctx.translate(cx,base); ctx.scale(s,s);
+  // ---- 後ろ髪（長女のロング・次女のおさげ・フードなど） ----
+  const hx=turn*14, hy=-178+down*14+breath*0.3;
+  if(id==="sister1"){ ctx.fillStyle=hc; ctx.beginPath(); ctx.moveTo(hx-56,hy-30); ctx.quadraticCurveTo(hx-72,hy+50,hx-64,hy+112); ctx.quadraticCurveTo(hx-40,hy+124,hx-20,hy+100); ctx.lineTo(hx+20,hy+100); ctx.quadraticCurveTo(hx+40,hy+124,hx+64,hy+112); ctx.quadraticCurveTo(hx+72,hy+50,hx+56,hy-30); ctx.closePath(); ctx.fill(); }
+  if(id==="brother"){ ctx.fillStyle="#2f6a43"; ctx.beginPath(); ctx.ellipse(0,-118,70,26,0,0,7); ctx.fill(); }
+  // ---- 体 ----
+  const shirt=fam.shirt;
+  ctx.fillStyle=shirt; ctx.beginPath();
+  ctx.moveTo(-128,40); ctx.bezierCurveTo(-128,-60,-96,-104+breath,-46,-112+breath); ctx.lineTo(46,-112+breath); ctx.bezierCurveTo(96,-104+breath,128,-60,128,40); ctx.closePath(); ctx.fill();
+  // しわ・影
+  ctx.strokeStyle="rgba(0,0,0,.12)"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-70,-60); ctx.quadraticCurveTo(-60,-20,-72,20); ctx.moveTo(70,-60); ctx.quadraticCurveTo(60,-20,72,20); ctx.stroke();
+  // 服のちがい
+  if(id==="father"){ ctx.fillStyle="#e9e4d8"; ctx.beginPath(); ctx.moveTo(-26,-112); ctx.lineTo(0,-50); ctx.lineTo(26,-112); ctx.closePath(); ctx.fill(); ctx.fillStyle="#7d8a99"; ctx.fillRect(-4,-104,8,40); for(let i=0;i<3;i++){ ctx.fillStyle="#d8c9a6"; ctx.beginPath(); ctx.arc(-34,-40+i*24,3.5,0,7); ctx.fill(); } }
+  if(id==="mother"){ ctx.fillStyle="#f2b6b6"; ctx.beginPath(); ctx.moveTo(-50,-60); ctx.lineTo(50,-60); ctx.lineTo(62,40); ctx.lineTo(-62,40); ctx.closePath(); ctx.fill(); ctx.strokeStyle="#f2b6b6"; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-46,-60); ctx.lineTo(-36,-108); ctx.moveTo(46,-60); ctx.lineTo(36,-108); ctx.stroke(); }
+  if(id==="brother"){ ctx.strokeStyle="#e8e8e8"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-12,-108); ctx.lineTo(-14,-62); ctx.moveTo(12,-108); ctx.lineTo(14,-62); ctx.stroke(); ctx.fillStyle="rgba(0,0,0,.15)"; ctx.fillRect(-40,-10,80,30); }
+  if(id==="sister2"){ ctx.fillStyle="#fff"; ctx.beginPath(); ctx.moveTo(-22,-112); ctx.lineTo(0,-96); ctx.lineTo(22,-112); ctx.lineTo(16,-116); ctx.lineTo(-16,-116); ctx.closePath(); ctx.fill(); }
+  if(id==="sister1"){ ctx.fillStyle="#3a3a48"; ctx.fillRect(-48,-116,96,14); }
+  // ---- 腕と手（おやつを口に運ぶ／スマホを持つ） ----
+  const bite=Math.max(0,1-Math.abs((now-famBite)-0.35)/0.35);   // 0→1→0
+  const arm=(side,hx2,hy2)=>{ ctx.strokeStyle=shirt; ctx.lineWidth=34; ctx.lineCap="round"; ctx.beginPath(); ctx.moveTo(side*92,-80); ctx.quadraticCurveTo(side*112,-10,hx2,hy2); ctx.stroke();
+    ctx.fillStyle=SKIN; ctx.beginPath(); ctx.ellipse(hx2,hy2,15,13,0,0,7); ctx.fill(); ctx.strokeStyle=SKIN_D; ctx.lineWidth=2; ctx.stroke(); };
+  if(down>0.4){ arm(-1,-26,-56); arm(1,26,-56); ctx.fillStyle="#222"; ctx.fillRect(-26,-92,52,34); ctx.fillStyle="#8fd6ff"; ctx.fillRect(-22,-89,44,28); arm(-1,-26,-56); }
+  else { arm(-1,-70,30); if(bite<=0) arm(1,70,30); }
+  // ---- 首 ----
+  ctx.fillStyle=SKIN_D; ctx.fillRect(-15,-132+breath*0.5,30,26);
+  // ---- 頭 ----
+  ctx.save(); ctx.translate(hx,hy);
+  const fw=48*(1-turn*0.12), fx=turn*20;       // 横を向くと顔が少し細く、パーツが右へ
+  // 表情：あやしい（じーっ）／怒って真っ赤
+  const notice=now-noticeT<1.8, facing=gaze>-0.3&&gaze<0.45;
+  const susp=!angry&&facing&&(k>0.35||notice);
+  const skin=angry?"#f2826f":SKIN, skinD=angry?"#d9604e":SKIN_D;
+  if(susp) ctx.rotate(-0.07); if(angry) ctx.translate((Math.random()-.5)*4,(Math.random()-.5)*3);
+  // 耳（向いている反対側だけ見える）
+  ctx.fillStyle=skinD; ctx.beginPath(); ctx.ellipse(-fw-2+turn*6,4,9,14,0,0,7); ctx.fill(); if(turn<0.6){ ctx.beginPath(); ctx.ellipse(fw+2-turn*10,4,9,14,0,0,7); ctx.fill(); }
+  // 顔の形（あご付き）
+  ctx.fillStyle=skin; ctx.beginPath(); ctx.moveTo(-fw,-10); ctx.bezierCurveTo(-fw,-70,fw,-70,fw,-10); ctx.bezierCurveTo(fw,34,fx+22,60,fx*0.5,62); ctx.bezierCurveTo(fx-22,60,-fw,34,-fw,-10); ctx.closePath(); ctx.fill();
+  if(angry){ ctx.fillStyle="rgba(200,20,10,.25)"; ctx.beginPath(); ctx.ellipse(fx,10,fw*0.9,40,0,0,7); ctx.fill(); }
+  // ほっぺ
+  ctx.fillStyle=angry?"rgba(220,40,30,.45)":"rgba(240,120,110,.22)"; ctx.beginPath(); ctx.ellipse(fx-26*(1-turn*0.3),22,10,6,0,0,7); ctx.ellipse(fx+26*(1-turn*0.6),22,10*(1-turn*0.4),6,0,0,7); ctx.fill();
+  // 目
+  const se=sideEye?Math.max(0,Math.min(1,(now-sideEye.t)/0.12)*Math.min(1,(sideEye.t+0.7-now)/0.12)):0;
+  const ey=4+down*8-se*down*4, sp=18*(1-turn*0.25), look=susp?0:turn*5-se*turn*11, narrow=(id==="sister1"?0.6:1)*(susp?0.42:1)*(angry?0.8:1);
+  for(const sd of [-1,1]){ const ex=fx+sd*sp, far=(sd<0&&turn>0)?0.85:1;
+    if(blink&&!susp&&!angry){ ctx.strokeStyle="#2a1a10"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(ex-8*far,ey); ctx.lineTo(ex+8*far,ey); ctx.stroke(); continue; }
+    const eh=8*narrow*(down>0.4?0.6+se*0.4:1)*(se?0.8:1);
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(ex,ey,9*far,eh,0,0,7); ctx.fill();
+    ctx.fillStyle="#2a1a10"; ctx.beginPath(); ctx.arc(ex+look,ey+(down>0.4?2-se*4:0),(angry?2.6:4.6)*far,0,7); ctx.fill();
+    if(!angry){ ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(ex+look+1.5,ey-1.2,1.3,0,7); ctx.fill(); }
+    // まぶた（あやしいと半目でじーっ）
+    ctx.strokeStyle="#2a1a10"; ctx.lineWidth=susp?3.5:2; ctx.beginPath(); ctx.ellipse(ex,ey,9*far,eh,0,Math.PI*1.05,Math.PI*1.95); ctx.stroke();
+    if(susp){ ctx.beginPath(); ctx.moveTo(ex-10*far,ey-eh+1); ctx.lineTo(ex+10*far,ey-eh+1); ctx.stroke(); } }
+  // まゆ（あやしい＝片方だけ上がる／怒る＝ハの字の逆でつり上がる）
+  const by=-14+down*4;
+  ctx.strokeStyle=id==="father"?"#555":"#3a2416"; ctx.lineWidth=angry?6:id==="father"?5:3.5; ctx.lineCap="round"; ctx.beginPath();
+  if(angry){ ctx.moveTo(fx-sp-11,by-10); ctx.lineTo(fx-sp+9,by+4); ctx.moveTo(fx+sp+11,by-10); ctx.lineTo(fx+sp-9,by+4); }
+  else if(susp){ ctx.moveTo(fx-sp-10,by-12); ctx.quadraticCurveTo(fx-sp,by-18,fx-sp+9,by-11); ctx.moveTo(fx+sp+10,by+1); ctx.lineTo(fx+sp-9,by+4); }
+  else { const tilt=k*6; ctx.moveTo(fx-sp-10,by-2); ctx.lineTo(fx-sp+8,by+tilt-2); ctx.moveTo(fx+sp+10,by-2); ctx.lineTo(fx+sp-8,by+tilt-2); }
+  ctx.stroke();
+  // 鼻
+  ctx.strokeStyle=skinD; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(fx+3+turn*4,10+down*6); ctx.quadraticCurveTo(fx+7+turn*6,22+down*6,fx+1,24+down*6); ctx.stroke();
+  // 口
+  const my=38+down*6, chewing=(now-famBite)<0.9&&Math.sin(now*16)>0;
+  ctx.strokeStyle="#9a3e30"; ctx.fillStyle="#9a3e30"; ctx.lineWidth=3;
+  if(angry){ ctx.fillStyle="#6a1810"; ctx.beginPath(); ctx.moveTo(fx-16,my-4); ctx.quadraticCurveTo(fx,my-10,fx+16,my-4); ctx.quadraticCurveTo(fx+14,my+18,fx,my+20); ctx.quadraticCurveTo(fx-14,my+18,fx-16,my-4); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.fillRect(fx-12,my-6,24,5); ctx.fillStyle="#e0606a"; ctx.beginPath(); ctx.ellipse(fx,my+14,8,4,0,0,7); ctx.fill(); }
+  else if(susp){ ctx.beginPath(); ctx.moveTo(fx-7,my+2); ctx.quadraticCurveTo(fx,my-3,fx+5,my+1); ctx.quadraticCurveTo(fx+8,my+3,fx+10,my-1); ctx.stroke(); }
+  else if(chewing){ ctx.beginPath(); ctx.ellipse(fx,my,7,4,0,0,7); ctx.fill(); }
+  else if(id==="sister1"){ ctx.beginPath(); ctx.moveTo(fx-8,my); ctx.quadraticCurveTo(fx,my+3,fx+9,my-3); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(fx-8,my); ctx.quadraticCurveTo(fx,my+(k>0.5?-2:4),fx+8,my); ctx.stroke(); }
+  // メガネ（父）
+  if(id==="father"){ ctx.strokeStyle="#2a2a2a"; ctx.lineWidth=2.5; for(const sd of [-1,1]){ ctx.beginPath(); ctx.roundRect(fx+sd*sp-12,ey-9,24,18,5); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(fx-sp+12,ey-2); ctx.lineTo(fx+sp-12,ey-2); ctx.stroke(); }
+  // ---- 前髪・髪型 ----
+  ctx.fillStyle=hc;
+  if(id==="father"){ ctx.beginPath(); ctx.moveTo(-fw-2,-6); ctx.bezierCurveTo(-fw-4,-74,fw+4,-74,fw+2,-6); ctx.lineTo(fw-4,-24); ctx.quadraticCurveTo(fx+10,-52,-fw+6,-26); ctx.closePath(); ctx.fill(); }
+  if(id==="mother"){ ctx.beginPath(); ctx.arc(0,-66,24,0,7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-fw-4,10); ctx.bezierCurveTo(-fw-8,-76,fw+8,-76,fw+4,10); ctx.quadraticCurveTo(fw-6,-20,fx+18,-36); ctx.quadraticCurveTo(fx-10,-26,-fw+4,-10); ctx.closePath(); ctx.fill(); }
+  if(id==="brother"){ // 短めのくせ毛：頭にそったシルエット＋ゆるい毛先
+    ctx.beginPath(); ctx.moveTo(-fw-3,2);
+    ctx.bezierCurveTo(-fw-8,-50,-30,-78,0,-78); ctx.bezierCurveTo(30,-78,fw+8,-50,fw+3,2);
+    ctx.quadraticCurveTo(fw-2,-14,fw-6,-20);
+    const n=7; for(let i=0;i<=n;i++){ const x=(fw-6)-i*((fw*2-12)/n)+fx*0.25, y=-26+((i%2)?9:0)+Math.sin(i*1.7)*2; ctx.lineTo(x,y); }
+    ctx.quadraticCurveTo(-fw+2,-14,-fw-3,2); ctx.closePath(); ctx.fill();
+    // 頭頂のはね（小さく）
+    for(const [x,a2] of [[-16,-0.5],[2,0.1],[18,0.6]]){ ctx.save(); ctx.translate(x,-74); ctx.rotate(a2); ctx.beginPath(); ctx.moveTo(-6,4); ctx.quadraticCurveTo(0,-12,8,-6); ctx.quadraticCurveTo(2,0,4,4); ctx.closePath(); ctx.fill(); ctx.restore(); } }
+  if(id==="sister2"){ ctx.beginPath(); ctx.moveTo(-fw-3,6); ctx.bezierCurveTo(-fw-6,-76,fw+6,-76,fw+3,6); ctx.lineTo(fw-4,-22);
+    for(let i=0;i<=5;i++){ ctx.lineTo(fw-4-i*((fw*2-8)/5)+fx*0.2,-22+((i%2)?6:-2)); } ctx.closePath(); ctx.fill();
+    for(const sd of [-1,1]){ ctx.beginPath(); ctx.ellipse(sd*(fw+10),36,13,30,sd*0.15,0,7); ctx.fill(); ctx.fillStyle="#ff6b8a"; ctx.beginPath(); ctx.arc(sd*(fw+6),8,5,0,7); ctx.fill(); ctx.fillStyle=hc; } }
+  if(id==="sister1"){ ctx.beginPath(); ctx.moveTo(-fw-4,40); ctx.bezierCurveTo(-fw-10,-104,fw+10,-104,fw+4,40); ctx.lineTo(fw-2,-4); ctx.lineTo(fw-4,-20); ctx.lineTo(-fw+4,-20); ctx.lineTo(-fw+2,-4); ctx.closePath(); ctx.fill(); }
+  // 髪のツヤ
+  ctx.strokeStyle="rgba(255,255,255,.18)"; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(-6,-30,34,Math.PI*1.15,Math.PI*1.45); ctx.stroke();
+  ctx.restore();
+  if(angry){ // 怒りマークと湯気
+    ctx.save(); ctx.translate(hx+52,hy-58); ctx.strokeStyle="#e0241a"; ctx.lineWidth=6; ctx.lineCap="round";
+    for(let i=0;i<4;i++){ ctx.rotate(Math.PI/2); ctx.beginPath(); ctx.moveTo(4,4); ctx.quadraticCurveTo(14,4,14,14); ctx.stroke(); } ctx.restore();
+    ctx.strokeStyle="rgba(255,255,255,.7)"; ctx.lineWidth=5; for(const sd of [-1,1]){ const t=(now*1.5)%1; ctx.globalAlpha=1-t; ctx.beginPath(); ctx.moveTo(hx+sd*30,hy-74-t*40); ctx.quadraticCurveTo(hx+sd*42,hy-90-t*40,hx+sd*30,hy-106-t*40); ctx.stroke(); } ctx.globalAlpha=1; }
+  // おやつを口に運ぶ手（顔の手前に描く）
+  if(down<=0.4&&bite>0){ const rx=70-bite*42+hx, ry=30-bite*160; arm(1,rx,ry);
+    if(bite>0.15){ ctx.font='26px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign="center"; ctx.textBaseline="middle"; drawFood(rx-10,ry-16,26); } }
+  ctx.restore();
+}
+function drawKotatsu(){
+  const top=H*0.6, bot=H*0.98, wl=W*0.18, wr=W*0.82, bl=-W*0.15, br=W*1.15;
+  // ふとん
+  ctx.fillStyle="#b84a3a"; ctx.beginPath(); ctx.moveTo(wl-30,top+8); ctx.lineTo(wr+30,top+8); ctx.lineTo(br+40,H); ctx.lineTo(bl-40,H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle="rgba(255,220,160,.25)"; for(let i=0;i<14;i++){ ctx.beginPath(); ctx.arc((i*97)%W,top+20+(i*53)%(H-top),10,0,7); ctx.fill(); }
+  // 天板
+  ctx.fillStyle="#8a5a32"; ctx.beginPath(); ctx.moveTo(wl,top); ctx.lineTo(wr,top); ctx.lineTo(br,bot); ctx.lineTo(bl,bot); ctx.closePath(); ctx.fill();
+  ctx.fillStyle="#a06a3c"; ctx.beginPath(); ctx.moveTo(wl+6,top+5); ctx.lineTo(wr-6,top+5); ctx.lineTo(br-14,bot-6); ctx.lineTo(bl+14,bot-6); ctx.closePath(); ctx.fill();
+  // 皿
+  const px=W/2, py=H*0.7, pr=Math.min(W*0.3,150);
+  ctx.fillStyle="rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(px,py+8,pr,pr*0.42,0,0,7); ctx.fill();
+  ctx.fillStyle="#f4f1ea"; ctx.beginPath(); ctx.ellipse(px,py,pr,pr*0.42,0,0,7); ctx.fill();
+  ctx.fillStyle="#e3ddd0"; ctx.beginPath(); ctx.ellipse(px,py,pr*0.78,pr*0.32,0,0,7); ctx.fill();
+  // おやつ（残りの数だけ）
+  const fs=Math.max(18,pr*(food.pcs>30?0.2:food.pcs>12?0.26:0.32));
+  ctx.font=fs+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign="center"; ctx.textBaseline="middle";
+  for(let i=0;i<plate;i++){ const p=piecePos[i]; ctx.save(); ctx.translate(px+p[0]*pr*0.62,py+p[1]*pr*0.55); ctx.rotate(p[2]); drawFood(0,0,fs); ctx.restore(); }
+  return {px,py,pr,fs};
+}
+function drawHand(pl){
+  if(!hand) return;
+  // 下から手をのばして1つ取る（0〜0.42秒：のばす、そのあと戻す）
+  const t=hand.t, out=t<0.22?t/0.22:t<0.42?1:Math.max(0,1-(t-0.42)/0.2);
+  const sx=W*0.78, sy=H+40, tx=pl.px+pl.pr*0.25, ty=pl.py;
+  const x=sx+(tx-sx)*out, y=sy+(ty-sy)*out;
+  ctx.strokeStyle="#f1c9a5"; ctx.lineWidth=Math.min(W,H)*0.07; ctx.lineCap="round"; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke();
+  ctx.fillStyle="#f1c9a5"; ctx.beginPath(); ctx.arc(x,y,Math.min(W,H)*0.05,0,7); ctx.fill();
+  if(hand.took&&out>0.05){ ctx.font=pl.fs+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; drawFood(x,y-6,pl.fs); }
+}
+function frame(ts){
+  const prev=now; now=ts/1000; const dt=Math.min(0.05,Math.max(0,now-prev||0.016));
+  // 別アプリに切り替えて止まっていた時間や、動きの重い端末で進めきれなかった時間は、ゲームの時間に数えない
+  const lost=now-prev-dt; if(prev&&lost>0){ tStart+=lost; introT+=lost; noticeT+=lost; famBite+=lost; if(sideEye) sideEye.t+=lost; }
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(state==="play"||state==="caught"){
+    shake=Math.max(0,shake-dt*25); ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  }
+  if(state==="intro"&&now-introT>2.4){ state="play"; tStart=now; }
+  if(state==="play"){
+    actT+=dt; if(actT>=actDur){ sideEye=null; nextAction(); }
+    if((act==="tv"||act==="phone")&&!sideEye&&fam.side&&actT>0.3&&Math.random()<fam.side*dt) sideEye={t:now,checked:false};
+    if(sideEye&&!sideEye.checked&&sideSeeing()){ sideEye.checked=true; check(); }
+    if(sideEye&&now-sideEye.t>0.75) sideEye=null;
+    // 視線の動き：振り向きは「スキ」の長さに合わせて
+    const sp=act==="turn"?Math.max(0.0001,1/actDur)*1.0:act==="glance"?14:4;
+    gaze+=Math.sign(gazeTo-gaze)*Math.min(Math.abs(gazeTo-gaze),sp*dt);
+    presence+=((act==="kitchen"?0:1)-presence)*Math.min(1,dt*(act==="back"?5:3));
+    tv+=((gaze>0.5?1:0.35)-tv)*Math.min(1,dt*2); setTV(gaze>0.5?0.05:0.02);
+    // 見られている間は手を出していたらアウト
+    if(watching()&&hand&&hand.t<0.42&&!hand.safe){ caught("手がのびているのを見られた！"); }
+    // 自分の手
+    if(hand&&state==="play"){ hand.t+=dt;   // バレたあとは手を進めない
+      if(!hand.took&&hand.t>=0.22){ hand.took=true; if(plate>0){ plate--; ate++; eatenSince++; } }
+      if(hand.t>=0.62){ hand=null; chew=0.45; SFX.munch(); }
+    }
+    chew=Math.max(0,chew-dt);
+    // 家族も食べる（台所にいる間は食べない）
+    if(act!=="kitchen"&&presence>0.5){ famEatT+=dt*famRate; while(famEatT>=1&&plate>0){ famEatT-=1; plate--; famAte++; plateAtCheck=Math.max(0,plateAtCheck-1); SFX.famMunch(); famBite=now; } }
+    sus=Math.max(0,sus-dt*4);   // あやしさは時間とともに薄れる
+    if(state!=="play"){}   // この瞬間にバレていたら、クリアにしない
+    else if(ate>=goal){ state="win"; setTimeout(()=>showRes(true),500); }
+    else if(plate<=0||now-tStart>fam.eatTime+2){ plate=0; reason="家族が全部食べてしまった……"; state="caught"; setTimeout(()=>showRes(false),900); }
+    $("hAte").textContent=ate+"/"+goal; $("hGoal").textContent=`お皿の残り ${plate}こ`; $("hSus").style.width=Math.min(100,sus)+"%";
+  }
+  drawRoom();
+  if(fam&&state!=="title") { drawFamily(); const pl=drawKotatsu(); drawHand(pl);
+    if(state==="intro") drawMission();
+  } else { drawTitleScene(); }
+  requestAnimationFrame(frame);
+}
+function drawTitleScene(){}
+function drawMission(){
+  const a=Math.min(1,(now-introT)/0.25)*Math.min(1,(introT+2.4-now)/0.3);
+  ctx.save(); ctx.globalAlpha=Math.max(0,a);
+  ctx.fillStyle="rgba(30,18,8,.55)"; ctx.fillRect(0,0,W,H);
+  const w=Math.min(W-40,360), h=190, x=(W-w)/2, y=H*0.3;
+  ctx.fillStyle="#fff8e7"; ctx.beginPath(); ctx.roundRect(x,y,w,h,20); ctx.fill(); ctx.strokeStyle="#7a2a1c"; ctx.lineWidth=5; ctx.stroke();
+  ctx.textAlign="center"; ctx.fillStyle="#7a2a1c"; ctx.font="900 18px sans-serif"; ctx.fillText("ミッション",W/2,y+34);
+  ctx.font='44px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; drawFood(W/2,y+84,44);
+  ctx.fillStyle="#2a1c12"; ctx.font="900 21px sans-serif"; ctx.fillText(`${food.n}`,W/2,y+124);
+  ctx.font="900 24px sans-serif"; ctx.fillStyle="#c2341f"; ctx.fillText(`${food.pcs}個中 ${goal}個を食べきれ！`,W/2,y+162);
+  ctx.restore();
+}
+addEventListener("pointerdown",e=>{ if(e.target.closest("button,a")) return; if(state==="play"){ e.preventDefault(); initAudio(); eat(); $("tip").classList.add("hide"); } },{passive:false});
+
+/* ===== タイトル：家族をえらぶ ===== */
+const list=$("famList");
+FAMILY.forEach(f=>{ const b=document.createElement("button"); b.innerHTML=`${f.name}<small>${"★".repeat(f.stars)}${"☆".repeat(5-f.stars)} ${f.lv}</small>`; b.addEventListener("click",()=>startGame(f)); list.appendChild(b); });
+{ const b=document.createElement("button"); b.innerHTML=`だれか<small>ランダム</small>`; b.addEventListener("click",()=>startGame(FAMILY[Math.floor(Math.random()*FAMILY.length)])); list.appendChild(b); }
+let last=null;
+$("bRetry").addEventListener("click",()=>startGame(fam||FAMILY[0]));
+$("bHome").addEventListener("click",()=>{ state="title"; $("ovRes").classList.add("hide"); $("ovTitle").classList.remove("hide"); });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
